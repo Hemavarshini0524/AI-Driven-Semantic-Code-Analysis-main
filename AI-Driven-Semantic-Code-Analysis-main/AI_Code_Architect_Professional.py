@@ -660,6 +660,39 @@ html,body,[class*="css"]{font-family:'DM Sans',sans-serif;}
 [data-testid="stFileUploader"] section,
 [data-testid="stFileUploader"] section *{color:#34445f!important;}
 [data-testid="stFileUploader"] [data-testid="stMarkdownContainer"] p{color:#34445f!important;opacity:1!important;}
+/* Final uploader contrast override for Streamlit/BaseWeb versions */
+[data-testid="stFileUploader"] button,
+[data-testid="stFileUploader"] button[aria-label],
+[data-testid="stFileUploader"] [role="button"]{
+  background-color:#234a91!important;
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  opacity:1!important;
+}
+[data-testid="stFileUploader"] button *,
+[data-testid="stFileUploader"] button span,
+[data-testid="stFileUploader"] button div,
+[data-testid="stFileUploader"] button p,
+[data-testid="stFileUploader"] [role="button"] *{
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  fill:#fff!important;
+  opacity:1!important;
+}
+[data-testid="stFileUploader"] [data-testid*="Tooltip"],
+[data-testid="stFileUploader"] [data-testid*="tooltip"],
+[data-testid="stFileUploader"] button[aria-label*="Help"],
+[data-testid="stFileUploader"] button[title]{
+  color:#234a91!important;
+  -webkit-text-fill-color:#234a91!important;
+  opacity:1!important;
+}
+[data-testid="stFileUploader"] [data-testid*="Tooltip"] svg,
+[data-testid="stFileUploader"] [data-testid*="tooltip"] svg,
+[data-testid="stFileUploader"] button[aria-label*="Help"] svg,
+[data-testid="stFileUploader"] button[title] svg{
+  color:#234a91!important;fill:#234a91!important;stroke:#234a91!important;opacity:1!important;
+}
 [data-testid="stMetric"]{background:#fff;border:1px solid var(--line);border-radius:15px;padding:17px 19px;box-shadow:0 5px 16px rgba(24,42,72,.04);}
 [data-testid="stMetricLabel"]{color:var(--muted)!important;font-weight:600;}
 [data-testid="stMetricValue"]{color:#334f9c!important;font-weight:800!important;}
