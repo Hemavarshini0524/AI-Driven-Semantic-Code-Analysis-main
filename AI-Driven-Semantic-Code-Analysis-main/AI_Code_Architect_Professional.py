@@ -639,10 +639,27 @@ html,body,[class*="css"]{font-family:'DM Sans',sans-serif;}
 .panel-heading{font-size:1.05rem;font-weight:800;color:#1c2c47;margin:24px 0 8px;}
 [data-testid="stFileUploader"]{background:#fff;border:1px solid #e1e7f1;border-radius:16px;padding:16px;box-shadow:0 7px 20px rgba(24,42,72,.045);}
 [data-testid="stFileUploader"] section{background:#f7f9fd;border:1.5px dashed #b9c7df;border-radius:12px;}
-[data-testid="stFileUploader"] button{background:#294b87!important;color:#ffffff!important;border:1px solid #294b87!important;border-radius:9px!important;font-weight:700!important;}
-[data-testid="stFileUploader"] button *{color:#ffffff!important;opacity:1!important;}
-[data-testid="stFileUploader"] button:hover{background:#1d3768!important;border-color:#1d3768!important;}
-[data-testid="stFileUploader"] [data-testid="stMarkdownContainer"] p{color:#33435d!important;}
+/* High-contrast uploader controls: Streamlit/BaseWeb markup varies by version. */
+[data-testid="stFileUploader"] button,
+[data-testid="stFileUploader"] button[kind],
+[data-testid="stFileUploader"] [data-testid="stBaseButton-secondary"],
+[data-testid="stFileUploader"] [data-testid="stBaseButton-primary"]{
+  background:#234a91!important;color:#ffffff!important;border:1px solid #234a91!important;
+  border-radius:9px!important;font-weight:800!important;opacity:1!important;
+}
+[data-testid="stFileUploader"] button *,
+[data-testid="stFileUploader"] button p,
+[data-testid="stFileUploader"] button span,
+[data-testid="stFileUploader"] [data-testid^="stBaseButton"] *{
+  color:#ffffff!important;fill:#ffffff!important;opacity:1!important;font-weight:800!important;
+}
+[data-testid="stFileUploader"] button:hover,
+[data-testid="stFileUploader"] [data-testid^="stBaseButton"]:hover{
+  background:#17366f!important;border-color:#17366f!important;
+}
+[data-testid="stFileUploader"] section,
+[data-testid="stFileUploader"] section *{color:#34445f!important;}
+[data-testid="stFileUploader"] [data-testid="stMarkdownContainer"] p{color:#34445f!important;opacity:1!important;}
 [data-testid="stMetric"]{background:#fff;border:1px solid var(--line);border-radius:15px;padding:17px 19px;box-shadow:0 5px 16px rgba(24,42,72,.04);}
 [data-testid="stMetricLabel"]{color:var(--muted)!important;font-weight:600;}
 [data-testid="stMetricValue"]{color:#334f9c!important;font-weight:800!important;}
