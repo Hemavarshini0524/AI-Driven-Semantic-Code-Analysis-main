@@ -8,120 +8,209 @@ from io import BytesIO
 
 
 def create_graph_image(graph, title="Software Architecture"):
-    """Render UML elements in stable class groups instead of a force layout."""
+    """Render a UML-style class diagram with members inside their owning class."""
+    from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Rectangle
+
     if len(graph.nodes) == 0:
         graph.add_node("No components found", kind="File")
 
-    colors = {
-        "Class": "#b9e2ef", "Method": "#fff1a8", "Function": "#c9edcf",
-        "Field": "#f6c5ce", "Interface": "#dfc9f2", "File": "#d9e0e8"
-    }
+    class_nodes = sorted(
+        [n for n, d in graph.nodes(data=True)
+         if d.get("kind") in {"Class", "Interface"}],
+        key=str
+    )
 
-    # Group `Class.member` nodes under their owning class. This makes the
-    # structure deterministic and prevents spring-layout collisions.
-    class_nodes = [n for n, d in graph.nodes(data=True)
-                   if d.get("kind") in {"Class", "Interface"}]
+    # Collect fields and methods inside each class card. The analyzers use
+    # ClassName.member as the stable member-node naming convention.
     groups = []
     assigned = set(class_nodes)
-    for class_name in sorted(class_nodes, key=str):
+    for class_name in class_nodes:
         fields, methods = [], []
         prefix = f"{class_name}."
         for node, data in graph.nodes(data=True):
             if node in assigned or not str(node).startswith(prefix):
                 continue
             kind = data.get("kind")
+            member_name = str(node)[len(prefix):]
             if kind == "Field":
-                fields.append(node)
+                fields.append(member_name)
                 assigned.add(node)
             elif kind == "Method":
-                methods.append(node)
+                methods.append(member_name)
                 assigned.add(node)
-        groups.append((class_name, sorted(fields, key=str), sorted(methods, key=str)))
+        groups.append({
+            "name": str(class_name),
+            "kind": graph.nodes[class_name].get("kind", "Class"),
+            "fields": sorted(set(fields)),
+            "methods": sorted(set(methods)),
+        })
 
-    standalone = [n for n in graph.nodes if n not in assigned]
-    standalone = sorted(standalone, key=str)
+    standalone = sorted(
+        [str(n) for n in graph.nodes if n not in assigned],
+        key=str
+    )
 
-    # Two class groups per row; children are arranged in dedicated rows.
-    cols = 2
-    group_rows = max(1, (len(groups) + cols - 1) // cols)
-    row_gap = 5.0
-    positions = {}
-    group_centers = {}
-    for index, (class_name, fields, methods) in enumerate(groups):
-        row, col = divmod(index, cols)
-        center_x = -5.0 + col * 10.0
-        center_y = -row * row_gap
-        positions[class_name] = (center_x, center_y)
-        group_centers[class_name] = (center_x, center_y)
-        for nodes, y_offset in ((fields, -1.55), (methods, -3.0)):
-            if nodes:
-                spacing = 2.0
-                start_x = center_x - spacing * (len(nodes) - 1) / 2
-                for j, node in enumerate(nodes):
-                    positions[node] = (start_x + j * spacing, center_y + y_offset)
+    # Card dimensions adapt to member counts and longest labels.
+    card_w = 4.8
+    header_h = 0.62
+    line_h = 0.34
+    pad = 0.22
+    for item in groups:
+        item["field_lines"] = [
+            textwrap.fill("− " + x, width=34) for x in item["fields"]
+        ]
+        item["method_lines"] = [
+            textwrap.fill("+ " + x + "()", width=34) for x in item["methods"]
+        ]
+        item["field_rows"] = sum(max(1, x.count("\n") + 1) for x in item["field_lines"])
+        item["method_rows"] = sum(max(1, x.count("\n") + 1) for x in item["method_lines"])
+        item["height"] = (
+            header_h + pad
+            + max(1, item["field_rows"]) * line_h + pad
+            + max(1, item["method_rows"]) * line_h + pad
+        )
 
-    # Place standalone functions/components in a final row.
+    # If there are no classes, display remaining components as simple cards.
+    if not groups:
+        groups = [{
+            "name": name, "kind": graph.nodes[name].get("kind", "File"),
+            "fields": [], "methods": [], "field_lines": [],
+            "method_lines": [], "field_rows": 0, "method_rows": 0,
+            "height": 1.5
+        } for name in standalone]
+        standalone = []
+
+    cols = 2 if len(groups) > 1 else 1
+    col_gap = 1.4
+    row_gap = 1.0
+    x_centers = [
+        (i - (cols - 1) / 2) * (card_w + col_gap)
+        for i in range(cols)
+    ]
+
+    # Calculate each row's height so large classes never overlap the next row.
+    rows = [groups[i:i + cols] for i in range(0, len(groups), cols)]
+    row_heights = [max(item["height"] for item in row) for row in rows]
+    row_tops = []
+    current_top = 0.0
+    for h in row_heights:
+        row_tops.append(current_top)
+        current_top -= h + row_gap
+
+    centers = {}
+    card_bounds = {}
+    for idx, item in enumerate(groups):
+        row, col = divmod(idx, cols)
+        cx = x_centers[col]
+        top = row_tops[row]
+        bottom = top - item["height"]
+        centers[item["name"]] = (cx, (top + bottom) / 2)
+        card_bounds[item["name"]] = (cx - card_w / 2, bottom, cx + card_w / 2, top)
+
+    # Standalone functions/files appear in a separate bottom row.
     if standalone:
-        y = -(group_rows * row_gap) - 1.0
-        for j, node in enumerate(standalone):
-            positions[node] = ((j - (len(standalone) - 1) / 2) * 2.8, y)
+        standalone_y = min(row_tops[i] - row_heights[i] for i in range(len(rows))) - 1.5
+        for i, name in enumerate(standalone):
+            centers[name] = ((i - (len(standalone) - 1) / 2) * 3.0, standalone_y)
 
-    # Any unexpected node gets a safe fallback position.
-    missing = [n for n in graph.nodes if n not in positions]
-    for j, node in enumerate(missing):
-        positions[node] = (j * 2.5, -(group_rows * row_gap) - 3.0)
+    fig_w = max(10, cols * card_w + (cols - 1) * col_gap + 2.0)
+    bottom_edge = min((b[1] for b in card_bounds.values()), default=-3)
+    if standalone:
+        bottom_edge = min(bottom_edge, standalone_y - 1.0)
+    fig_h = max(5.5, abs(bottom_edge) * 0.72 + 2.5)
+    fig, ax = plt.subplots(figsize=(fig_w, fig_h))
+    ax.set_title(title, fontsize=16, fontweight="bold", color="#172554", pad=18)
 
-    max_y = max((y for _, y in positions.values()), default=0)
-    min_y = min((y for _, y in positions.values()), default=-5)
-    fig_height = max(7, min(28, (max_y - min_y + 4) * 1.15))
-    fig, ax = plt.subplots(figsize=(20, fig_height))
-
-    # Draw non-containment links only. Class-to-member containment is obvious
-    # from the grouped placement; suppressing those labels reduces clutter.
-    edge_labels = {}
+    # Draw only relationships between class/interface cards. Member-to-member
+    # call/create links are omitted here to keep the UML structure readable.
+    relationship_labels = {"inherits", "implements", "composes", "depends on"}
     for u, v, data in graph.edges(data=True):
         label = data.get("label", "")
-        if label not in {"contains", "declares"}:
-            edge_labels[(u, v)] = label
-
-    if graph.number_of_edges():
-        visible_edges = [(u, v) for u, v in graph.edges
-                         if graph.edges[u, v].get("label") not in {"contains", "declares"}]
-        nx.draw_networkx_edges(
-            graph, positions, ax=ax, edgelist=visible_edges,
-            arrows=True, arrowstyle="-|>", arrowsize=16,
-            edge_color="#8793a3", width=1.25,
-            connectionstyle="arc3,rad=0.12", min_source_margin=18,
-            min_target_margin=18
+        if u not in card_bounds or v not in card_bounds or label not in relationship_labels:
+            continue
+        x1, y1 = centers[str(u)]
+        x2, y2 = centers[str(v)]
+        if (x1, y1) == (x2, y2):
+            continue
+        arrow = FancyArrowPatch(
+            (x1, y1), (x2, y2),
+            arrowstyle="-|>", mutation_scale=13,
+            linewidth=1.35, color="#64748b",
+            connectionstyle="arc3,rad=0.10",
+            shrinkA=42, shrinkB=42, zorder=1
         )
+        ax.add_patch(arrow)
+        mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+        ax.text(mx, my + 0.16, label, ha="center", va="center",
+                fontsize=7, color="#475569",
+                bbox=dict(facecolor="white", edgecolor="none", alpha=0.9, pad=1.2),
+                zorder=2)
 
-    # Draw each node as a wrapped, readable rounded box.
-    font_size = 8 if len(graph.nodes) < 24 else 7
-    for node, (x, y) in positions.items():
-        kind = graph.nodes[node].get("kind", "File")
-        label = textwrap.fill(str(node), width=22, break_long_words=True)
-        ax.text(
-            x, y, label, ha="center", va="center", fontsize=font_size,
-            fontweight="semibold", color="#1f2937", linespacing=1.2,
-            bbox=dict(boxstyle="round,pad=0.55", facecolor=colors.get(kind, "#d9e0e8"),
-                      edgecolor="#64748b", linewidth=1.1), zorder=3
-        )
+    # Draw each class as one UML card with separate attribute/operation rows.
+    for item in groups:
+        name = item["name"]
+        left, bottom, right, top = card_bounds[name]
+        header_color = "#d9c7f2" if item["kind"] == "Interface" else "#c7e6f2"
+        ax.add_patch(FancyBboxPatch(
+            (left, bottom), card_w, item["height"],
+            boxstyle="round,pad=0.04,rounding_size=0.10",
+            facecolor="white", edgecolor="#526579",
+            linewidth=1.35, zorder=3
+        ))
+        ax.add_patch(Rectangle(
+            (left, top - header_h), card_w, header_h,
+            facecolor=header_color, edgecolor="#526579",
+            linewidth=1.0, zorder=4
+        ))
+        ax.text((left + right) / 2, top - header_h / 2,
+                ("«interface» " if item["kind"] == "Interface" else "") + name,
+                ha="center", va="center", fontsize=10,
+                fontweight="bold", color="#172554", zorder=5)
 
-    if edge_labels:
-        nx.draw_networkx_edge_labels(
-            graph, positions, edge_labels=edge_labels, ax=ax,
-            font_size=6.5, font_color="#475569", rotate=False,
-            label_pos=0.55, bbox=dict(facecolor="white", edgecolor="none", alpha=0.9, pad=1.0)
-        )
+        y = top - header_h - pad
+        field_text = "\n".join(item["field_lines"]) or " "
+        field_height = max(1, item["field_rows"]) * line_h
+        ax.text(left + 0.18, y - field_height / 2, field_text,
+                ha="left", va="center", fontsize=8.2,
+                color="#334155", linespacing=1.15, zorder=5)
+        y -= field_height + pad
+        divider_y = y + pad / 2
+        ax.plot([left, right], [divider_y, divider_y],
+                color="#94a3b8", linewidth=0.8, zorder=5)
 
-    ax.set_title(title, fontsize=15, fontweight="bold", color="#1e293b", pad=22)
-    ax.set_xlim(-11, 11)
-    ax.set_ylim(min_y - 1.8, max_y + 1.8)
+        method_text = "\n".join(item["method_lines"]) or " "
+        method_height = max(1, item["method_rows"]) * line_h
+        ax.text(left + 0.18, y - method_height / 2, method_text,
+                ha="left", va="center", fontsize=8.2,
+                color="#334155", linespacing=1.15, zorder=5)
+
+    for name in standalone:
+        x, y = centers[name]
+        ax.text(x, y, textwrap.fill(name, 24), ha="center", va="center",
+                fontsize=8.5, color="#1f2937",
+                bbox=dict(boxstyle="round,pad=0.5", facecolor="#d9e0e8",
+                          edgecolor="#64748b", linewidth=1.1), zorder=5)
+
+    if card_bounds:
+        left_edge = min(b[0] for b in card_bounds.values()) - 1.0
+        right_edge = max(b[2] for b in card_bounds.values()) + 1.0
+        top_edge = max(b[3] for b in card_bounds.values()) + 1.0
+        bottom_edge = min(b[1] for b in card_bounds.values()) - 1.0
+    else:
+        left_edge, right_edge, top_edge, bottom_edge = -5, 5, 3, -3
+    if standalone:
+        left_edge = min(left_edge, min(x for x, _ in centers.values()) - 2)
+        right_edge = max(right_edge, max(x for x, _ in centers.values()) + 2)
+        bottom_edge = min(bottom_edge, standalone_y - 1.0)
+
+    ax.set_xlim(left_edge, right_edge)
+    ax.set_ylim(bottom_edge, top_edge)
     ax.axis("off")
-    fig.tight_layout(pad=2.0)
+    fig.tight_layout(pad=1.2)
 
     image_buffer = BytesIO()
-    fig.savefig(image_buffer, format="png", dpi=200, bbox_inches="tight", facecolor="white")
+    fig.savefig(image_buffer, format="png", dpi=200,
+                bbox_inches="tight", facecolor="white")
     plt.close(fig)
     image_buffer.seek(0)
     return image_buffer.getvalue()
