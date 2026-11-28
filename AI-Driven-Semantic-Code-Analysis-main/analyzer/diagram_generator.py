@@ -80,32 +80,52 @@ def create_graph_image(graph, title="Software Architecture"):
         } for name in standalone]
         standalone = []
 
-    cols = 2 if len(groups) > 1 else 1
-    col_gap = 1.4
-    row_gap = 1.0
-    x_centers = [
-        (i - (cols - 1) / 2) * (card_w + col_gap)
-        for i in range(cols)
-    ]
-
-    # Calculate each row's height so large classes never overlap the next row.
-    rows = [groups[i:i + cols] for i in range(0, len(groups), cols)]
-    row_heights = [max(item["height"] for item in row) for row in rows]
-    row_tops = []
-    current_top = 0.0
-    for h in row_heights:
-        row_tops.append(current_top)
-        current_top -= h + row_gap
-
+    col_gap = 1.8
+    row_gap = 1.25
     centers = {}
     card_bounds = {}
-    for idx, item in enumerate(groups):
-        row, col = divmod(idx, cols)
-        cx = x_centers[col]
-        top = row_tops[row]
-        bottom = top - item["height"]
-        centers[item["name"]] = (cx, (top + bottom) / 2)
-        card_bounds[item["name"]] = (cx - card_w / 2, bottom, cx + card_w / 2, top)
+
+    # For the common three-class case, put the central/model class at the
+    # top and the two collaborating classes beneath it. This creates a clear
+    # hierarchy instead of an arbitrary alphabetical grid.
+    if len(groups) == 3:
+        hub = groups[0]
+        hub_top = 0.0
+        hub_bottom = hub_top - hub["height"]
+        centers[hub["name"]] = (0.0, (hub_top + hub_bottom) / 2)
+        card_bounds[hub["name"]] = (-card_w / 2, hub_bottom, card_w / 2, hub_top)
+
+        lower = groups[1:]
+        lower_top = hub_bottom - row_gap
+        lower_x = [-(card_w + col_gap) / 2, (card_w + col_gap) / 2]
+        for item, cx in zip(lower, lower_x):
+            bottom = lower_top - item["height"]
+            centers[item["name"]] = (cx, (lower_top + bottom) / 2)
+            card_bounds[item["name"]] = (cx - card_w / 2, bottom, cx + card_w / 2, lower_top)
+        rows = [groups[:1], lower]
+        row_heights = [hub["height"], max(item["height"] for item in lower)]
+        row_tops = [hub_top, lower_top]
+        cols = 2
+    else:
+        cols = 2 if len(groups) > 1 else 1
+        x_centers = [
+            (i - (cols - 1) / 2) * (card_w + col_gap)
+            for i in range(cols)
+        ]
+        rows = [groups[i:i + cols] for i in range(0, len(groups), cols)]
+        row_heights = [max(item["height"] for item in row) for row in rows]
+        row_tops = []
+        current_top = 0.0
+        for h in row_heights:
+            row_tops.append(current_top)
+            current_top -= h + row_gap
+        for idx, item in enumerate(groups):
+            row, col = divmod(idx, cols)
+            cx = x_centers[col]
+            top = row_tops[row]
+            bottom = top - item["height"]
+            centers[item["name"]] = (cx, (top + bottom) / 2)
+            card_bounds[item["name"]] = (cx - card_w / 2, bottom, cx + card_w / 2, top)
 
     # Standalone functions/files appear in a separate bottom row.
     if standalone:
@@ -157,7 +177,7 @@ def create_graph_image(graph, title="Software Architecture"):
             (x1, y1), (x2, y2),
             arrowstyle=arrow_style, mutation_scale=15,
             linewidth=1.6, color="#526579",
-            connectionstyle=f"arc3,rad={rad}",
+            connectionstyle="angle3,angleA=90,angleB=0",
             shrinkA=52, shrinkB=52, zorder=1
         )
         ax.add_patch(arrow)
