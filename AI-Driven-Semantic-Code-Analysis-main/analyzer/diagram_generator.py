@@ -165,29 +165,72 @@ def create_graph_image(graph, title="Software Architecture"):
         key = (source_class, target_class)
         class_links.setdefault(key, set()).add(label)
 
-    # Draw arrows before cards so they sit behind the class boxes. Offset
-    # parallel links slightly and stop them at the card edges.
+    # Draw each relationship as its own connector. Anchor connectors at card
+    # borders (not card centers), and place labels in the open space between
+    # cards so they cannot be hidden beneath a UML card.
+    relationship_order = (
+        "inherits", "implements", "composes", "depends on", "creates", "calls"
+    )
     for (source_class, target_class), labels in sorted(class_links.items()):
-        x1, y1 = centers[source_class]
-        x2, y2 = centers[target_class]
-        label = next((x for x in ("inherits", "implements", "composes", "depends on", "creates", "calls") if x in labels), sorted(labels)[0])
-        rad = 0.12 if (source_class, target_class) < (target_class, source_class) else -0.12
-        arrow_style = "-|>" if label in {"inherits", "implements"} else "->"
-        arrow = FancyArrowPatch(
-            (x1, y1), (x2, y2),
-            arrowstyle=arrow_style, mutation_scale=15,
-            linewidth=1.6, color="#526579",
-            connectionstyle="angle3,angleA=90,angleB=0",
-            shrinkA=52, shrinkB=52, zorder=1
-        )
-        ax.add_patch(arrow)
-        mx, my = (x1 + x2) / 2, (y1 + y2) / 2
-        ax.text(mx, my + 0.22, ", ".join(sorted(labels)),
-                ha="center", va="center", fontsize=7.5,
+        sx, sy = centers[source_class]
+        tx, ty = centers[target_class]
+        s_left, s_bottom, s_right, s_top = card_bounds[source_class]
+        t_left, t_bottom, t_right, t_top = card_bounds[target_class]
+
+        # Choose the nearest facing sides and connect their border points.
+        horizontal = abs(tx - sx) >= abs(ty - sy)
+        if horizontal:
+            if tx >= sx:
+                start_point = (s_right, sy)
+                end_point = (t_left, ty)
+            else:
+                start_point = (s_left, sy)
+                end_point = (t_right, ty)
+            label_x = (start_point[0] + end_point[0]) / 2
+            base_label_y = (sy + ty) / 2 + 0.38
+            label_offsets = [0.0, -0.48, 0.48]
+        else:
+            if ty >= sy:
+                start_point = (sx, s_top)
+                end_point = (tx, t_bottom)
+            else:
+                start_point = (sx, s_bottom)
+                end_point = (tx, t_top)
+            base_label_x = (sx + tx) / 2 + (0.62 if tx >= sx else -0.62)
+            label_y = (start_point[1] + end_point[1]) / 2
+            label_offsets = [0.0, 0.42, -0.42]
+
+        ordered_labels = [label for label in relationship_order if label in labels]
+        for index, label in enumerate(ordered_labels):
+            # Separate multiple relationships instead of combining them into
+            # one cramped label. Slightly curve parallel connectors apart.
+            offset_index = index - (len(ordered_labels) - 1) / 2
+            if horizontal:
+                start = (start_point[0], start_point[1] + offset_index * 0.13)
+                end = (end_point[0], end_point[1] + offset_index * 0.13)
+                label_y = base_label_y + offset_index * 0.42
+                label_x_for_text = label_x
+            else:
+                start = (start_point[0] + offset_index * 0.13, start_point[1])
+                end = (end_point[0] + offset_index * 0.13, end_point[1])
+                label_x_for_text = base_label_x + offset_index * 0.75
+
+            arrow_style = "-|>" if label in {"inherits", "implements"} else "->"
+            arrow = FancyArrowPatch(
+                start, end, arrowstyle=arrow_style, mutation_scale=13,
+                linewidth=1.45, color="#526579",
+                connectionstyle="arc3,rad=0.0",
+                shrinkA=2, shrinkB=3, zorder=1
+            )
+            ax.add_patch(arrow)
+            ax.text(
+                label_x_for_text, label_y, label,
+                ha="center", va="center", fontsize=7.2,
                 fontweight="semibold", color="#334155",
-                bbox=dict(facecolor="white", edgecolor="#cbd5e1", linewidth=0.5,
-                          boxstyle="round,pad=0.2", alpha=0.96),
-                zorder=2)
+                bbox=dict(facecolor="white", edgecolor="#cbd5e1",
+                          linewidth=0.45, boxstyle="round,pad=0.18", alpha=0.98),
+                zorder=6
+            )
 
     # Draw each class as one UML card with separate attribute/operation rows.
     for item in groups:
