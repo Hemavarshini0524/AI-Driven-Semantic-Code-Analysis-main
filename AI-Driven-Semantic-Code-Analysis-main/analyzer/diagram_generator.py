@@ -121,29 +121,52 @@ def create_graph_image(graph, title="Software Architecture"):
     fig, ax = plt.subplots(figsize=(fig_w, fig_h))
     ax.set_title(title, fontsize=16, fontweight="bold", color="#172554", pad=18)
 
-    # Draw only relationships between class/interface cards. Member-to-member
-    # call/create links are omitted here to keep the UML structure readable.
-    relationship_labels = {"inherits", "implements", "composes", "depends on"}
+    # Aggregate graph relationships into class-to-class links. The analyzers
+    # often record creates/calls on member nodes (for example
+    # StudentManagement.main -> Student), so map those back to their owner class.
+    relationship_labels = {"inherits", "implements", "composes", "depends on", "creates", "calls"}
+    class_names = {item["name"] for item in groups}
+
+    def owning_class(node_name):
+        text_name = str(node_name)
+        matches = [name for name in class_names if text_name.startswith(name + ".")]
+        return max(matches, key=len) if matches else None
+
+    class_links = {}
     for u, v, data in graph.edges(data=True):
-        label = data.get("label", "")
-        if u not in card_bounds or v not in card_bounds or label not in relationship_labels:
+        label = str(data.get("label", "")).strip()
+        if label not in relationship_labels:
             continue
-        x1, y1 = centers[str(u)]
-        x2, y2 = centers[str(v)]
-        if (x1, y1) == (x2, y2):
+        source_class = str(u) if str(u) in class_names else owning_class(u)
+        target_class = str(v) if str(v) in class_names else owning_class(v)
+        if not source_class or not target_class or source_class == target_class:
             continue
+        # Member-level creates/calls become meaningful class-level links.
+        key = (source_class, target_class)
+        class_links.setdefault(key, set()).add(label)
+
+    # Draw arrows before cards so they sit behind the class boxes. Offset
+    # parallel links slightly and stop them at the card edges.
+    for (source_class, target_class), labels in sorted(class_links.items()):
+        x1, y1 = centers[source_class]
+        x2, y2 = centers[target_class]
+        label = next((x for x in ("inherits", "implements", "composes", "depends on", "creates", "calls") if x in labels), sorted(labels)[0])
+        rad = 0.12 if (source_class, target_class) < (target_class, source_class) else -0.12
+        arrow_style = "-|>" if label in {"inherits", "implements"} else "->"
         arrow = FancyArrowPatch(
             (x1, y1), (x2, y2),
-            arrowstyle="-|>", mutation_scale=13,
-            linewidth=1.35, color="#64748b",
-            connectionstyle="arc3,rad=0.10",
-            shrinkA=42, shrinkB=42, zorder=1
+            arrowstyle=arrow_style, mutation_scale=15,
+            linewidth=1.6, color="#526579",
+            connectionstyle=f"arc3,rad={rad}",
+            shrinkA=52, shrinkB=52, zorder=1
         )
         ax.add_patch(arrow)
         mx, my = (x1 + x2) / 2, (y1 + y2) / 2
-        ax.text(mx, my + 0.16, label, ha="center", va="center",
-                fontsize=7, color="#475569",
-                bbox=dict(facecolor="white", edgecolor="none", alpha=0.9, pad=1.2),
+        ax.text(mx, my + 0.22, ", ".join(sorted(labels)),
+                ha="center", va="center", fontsize=7.5,
+                fontweight="semibold", color="#334155",
+                bbox=dict(facecolor="white", edgecolor="#cbd5e1", linewidth=0.5,
+                          boxstyle="round,pad=0.2", alpha=0.96),
                 zorder=2)
 
     # Draw each class as one UML card with separate attribute/operation rows.
