@@ -3,80 +3,127 @@ import ast
 import javalang
 import networkx as nx
 import matplotlib.pyplot as plt
+import textwrap
 from io import BytesIO
 
 
 def create_graph_image(graph, title="Software Architecture"):
+    """Render UML elements in stable class groups instead of a force layout."""
     if len(graph.nodes) == 0:
         graph.add_node("No components found", kind="File")
 
-    fig, ax = plt.subplots(figsize=(14, 9))
-
-    positions = nx.spring_layout(
-        graph,
-        seed=42,
-        k=1.5
-    )
-
     colors = {
-        "Class": "lightblue",
-        "Method": "lightyellow",
-        "Function": "lightgreen",
-        "Field": "lightpink",
-        "Interface": "plum",
-        "File": "lightgray"
+        "Class": "#b9e2ef", "Method": "#fff1a8", "Function": "#c9edcf",
+        "Field": "#f6c5ce", "Interface": "#dfc9f2", "File": "#d9e0e8"
     }
 
-    node_colors = [
-        colors.get(
-            graph.nodes[node].get("kind"),
-            "lightgray"
+    # Group `Class.member` nodes under their owning class. This makes the
+    # structure deterministic and prevents spring-layout collisions.
+    class_nodes = [n for n, d in graph.nodes(data=True)
+                   if d.get("kind") in {"Class", "Interface"}]
+    groups = []
+    assigned = set(class_nodes)
+    for class_name in sorted(class_nodes, key=str):
+        fields, methods = [], []
+        prefix = f"{class_name}."
+        for node, data in graph.nodes(data=True):
+            if node in assigned or not str(node).startswith(prefix):
+                continue
+            kind = data.get("kind")
+            if kind == "Field":
+                fields.append(node)
+                assigned.add(node)
+            elif kind == "Method":
+                methods.append(node)
+                assigned.add(node)
+        groups.append((class_name, sorted(fields, key=str), sorted(methods, key=str)))
+
+    standalone = [n for n in graph.nodes if n not in assigned]
+    standalone = sorted(standalone, key=str)
+
+    # Two class groups per row; children are arranged in dedicated rows.
+    cols = 2
+    group_rows = max(1, (len(groups) + cols - 1) // cols)
+    row_gap = 5.0
+    positions = {}
+    group_centers = {}
+    for index, (class_name, fields, methods) in enumerate(groups):
+        row, col = divmod(index, cols)
+        center_x = -5.0 + col * 10.0
+        center_y = -row * row_gap
+        positions[class_name] = (center_x, center_y)
+        group_centers[class_name] = (center_x, center_y)
+        for nodes, y_offset in ((fields, -1.55), (methods, -3.0)):
+            if nodes:
+                spacing = 2.0
+                start_x = center_x - spacing * (len(nodes) - 1) / 2
+                for j, node in enumerate(nodes):
+                    positions[node] = (start_x + j * spacing, center_y + y_offset)
+
+    # Place standalone functions/components in a final row.
+    if standalone:
+        y = -(group_rows * row_gap) - 1.0
+        for j, node in enumerate(standalone):
+            positions[node] = ((j - (len(standalone) - 1) / 2) * 2.8, y)
+
+    # Any unexpected node gets a safe fallback position.
+    missing = [n for n in graph.nodes if n not in positions]
+    for j, node in enumerate(missing):
+        positions[node] = (j * 2.5, -(group_rows * row_gap) - 3.0)
+
+    max_y = max((y for _, y in positions.values()), default=0)
+    min_y = min((y for _, y in positions.values()), default=-5)
+    fig_height = max(7, min(28, (max_y - min_y + 4) * 1.15))
+    fig, ax = plt.subplots(figsize=(20, fig_height))
+
+    # Draw non-containment links only. Class-to-member containment is obvious
+    # from the grouped placement; suppressing those labels reduces clutter.
+    edge_labels = {}
+    for u, v, data in graph.edges(data=True):
+        label = data.get("label", "")
+        if label not in {"contains", "declares"}:
+            edge_labels[(u, v)] = label
+
+    if graph.number_of_edges():
+        visible_edges = [(u, v) for u, v in graph.edges
+                         if graph.edges[u, v].get("label") not in {"contains", "declares"}]
+        nx.draw_networkx_edges(
+            graph, positions, ax=ax, edgelist=visible_edges,
+            arrows=True, arrowstyle="-|>", arrowsize=16,
+            edge_color="#8793a3", width=1.25,
+            connectionstyle="arc3,rad=0.12", min_source_margin=18,
+            min_target_margin=18
         )
-        for node in graph.nodes
-    ]
 
-    nx.draw_networkx(
-        graph,
-        positions,
-        ax=ax,
-        with_labels=True,
-        node_color=node_colors,
-        node_size=2800,
-        font_size=8,
-        font_weight="bold",
-        arrows=True,
-        arrowsize=18,
-        edge_color="gray"
-    )
+    # Draw each node as a wrapped, readable rounded box.
+    font_size = 8 if len(graph.nodes) < 24 else 7
+    for node, (x, y) in positions.items():
+        kind = graph.nodes[node].get("kind", "File")
+        label = textwrap.fill(str(node), width=22, break_long_words=True)
+        ax.text(
+            x, y, label, ha="center", va="center", fontsize=font_size,
+            fontweight="semibold", color="#1f2937", linespacing=1.2,
+            bbox=dict(boxstyle="round,pad=0.55", facecolor=colors.get(kind, "#d9e0e8"),
+                      edgecolor="#64748b", linewidth=1.1), zorder=3
+        )
 
-    edge_labels = nx.get_edge_attributes(graph, "label")
+    if edge_labels:
+        nx.draw_networkx_edge_labels(
+            graph, positions, edge_labels=edge_labels, ax=ax,
+            font_size=6.5, font_color="#475569", rotate=False,
+            label_pos=0.55, bbox=dict(facecolor="white", edgecolor="none", alpha=0.9, pad=1.0)
+        )
 
-    nx.draw_networkx_edge_labels(
-        graph,
-        positions,
-        edge_labels=edge_labels,
-        ax=ax,
-        font_size=7
-    )
-
-    ax.set_title(title, fontsize=15)
+    ax.set_title(title, fontsize=15, fontweight="bold", color="#1e293b", pad=22)
+    ax.set_xlim(-11, 11)
+    ax.set_ylim(min_y - 1.8, max_y + 1.8)
     ax.axis("off")
-
-    fig.tight_layout()
+    fig.tight_layout(pad=2.0)
 
     image_buffer = BytesIO()
-
-    fig.savefig(
-        image_buffer,
-        format="png",
-        dpi=200,
-        bbox_inches="tight"
-    )
-
+    fig.savefig(image_buffer, format="png", dpi=200, bbox_inches="tight", facecolor="white")
     plt.close(fig)
-
     image_buffer.seek(0)
-
     return image_buffer.getvalue()
 
 
