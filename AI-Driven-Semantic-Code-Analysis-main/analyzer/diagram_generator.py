@@ -153,7 +153,7 @@ def create_graph_image(graph, title="Software Architecture"):
 
         horizontal = abs(tx-sx) >= abs(ty-sy)
         for idx, rel in enumerate(rels):
-            lane = (idx-(len(rels)-1)/2) * 0.34
+            lane = (idx-(len(rels)-1)/2) * 0.82
 
             if horizontal:
                 # Route through the clear corridor between facing side walls.
@@ -164,7 +164,7 @@ def create_graph_image(graph, title="Software Architecture"):
                     p0 = (sb[0], sy+lane)
                     p1 = (tb[2], ty+lane)
                 path = [p0, p1]
-                label_pos = ((p0[0]+p1[0])/2, (p0[1]+p1[1])/2 + 0.24)
+                label_pos = ((p0[0]+p1[0])/2, (p0[1]+p1[1])/2 + 0.32)
             else:
                 # Orthogonal elbow route in the open gap between rows.
                 if ty > sy:
@@ -178,7 +178,7 @@ def create_graph_image(graph, title="Software Architecture"):
                 # connectors do not merge into a shared junction.
                 lane_x = tx + (0.95 if sx > tx else -0.95) + lane
                 path = [start, (start[0], mid_y), (lane_x, mid_y), (lane_x, end[1]), end]
-                label_pos = ((start[0]+lane_x)/2, mid_y+0.24)
+                label_pos = ((start[0]+lane_x)/2, mid_y+0.32)
 
             # Draw the route as orthogonal segments.
             linestyle = "--" if rel in {"depends on", "creates", "calls"} else "-"
@@ -195,7 +195,7 @@ def create_graph_image(graph, title="Software Architecture"):
             else:
                 arrowstyle = "-|>"
                 mutation = 12
-                face = color
+                face = "white" if rel in {"depends on", "creates", "calls"} else color
             if rel == "composes":
                 # UML composition diamond belongs at the owning/source class.
                 ax.scatter([path[0][0]], [path[0][1]], marker="D", s=34,
@@ -203,7 +203,7 @@ def create_graph_image(graph, title="Software Architecture"):
             ax.add_patch(FancyArrowPatch(
                 a, b, arrowstyle=arrowstyle, mutation_scale=mutation,
                 linewidth=1.55, linestyle=linestyle, edgecolor=color,
-                facecolor=face, shrinkA=2, shrinkB=2, zorder=6
+                facecolor=face, shrinkA=5, shrinkB=7, zorder=6
             ))
             ax.text(label_pos[0], label_pos[1], rel,
                     ha="center", va="center", fontsize=7.5,
