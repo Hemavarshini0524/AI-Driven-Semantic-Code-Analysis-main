@@ -1,4 +1,3 @@
-
 import ast
 import javalang
 import networkx as nx
@@ -174,11 +173,11 @@ def create_graph_image(graph, title="Software Architecture"):
                     start = (sx, sb[1])
                     end = (tx, tb[3])
                 mid_y = (start[1]+end[1])/2 + lane
-                # Give each incoming relationship its own vertical lane so
-                # connectors do not merge into a shared junction.
-                lane_x = tx + (0.95 if sx > tx else -0.95) + lane
-                path = [start, (start[0], mid_y), (lane_x, mid_y), (lane_x, end[1]), end]
-                label_pos = ((start[0]+lane_x)/2, mid_y+0.32)
+                # Use one clean orthogonal elbow. Separate parallel relations
+                # by their elbow height, while keeping the arrowhead aimed
+                # directly at the target class border.
+                path = [start, (start[0], mid_y), (end[0], mid_y), end]
+                label_pos = ((start[0]+end[0])/2, mid_y+0.32)
 
             # Draw the route as orthogonal segments.
             linestyle = "--" if rel in {"depends on", "creates", "calls"} else "-"
