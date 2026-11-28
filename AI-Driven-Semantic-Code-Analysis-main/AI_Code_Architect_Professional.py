@@ -683,152 +683,78 @@ st.set_page_config(
 )
 
 # ==================================================
-
-# CUSTOM FRONTEND STYLING
-
+# PROFESSIONAL DASHBOARD DESIGN
 # ==================================================
 
-css_path = Path(__file__).parent / "styles.css"
+st.markdown("""<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
+:root{--ink:#17243b;--muted:#68758a;--paper:#f5f7fb;--line:#e4e9f2;--blue:#4568d7;--violet:#7655c7;--navy:#111d33;}
+html,body,[class*="css"]{font-family:'DM Sans',sans-serif;}
+.stApp,[data-testid="stAppViewContainer"]{background:var(--paper);color:var(--ink);}
+.block-container{max-width:1440px;padding:1.7rem 3rem 4rem;}
+[data-testid="stHeader"]{background:transparent;}
+[data-testid="stSidebar"]{background:linear-gradient(180deg,#111d33 0%,#182945 100%);border-right:1px solid #263854;}
+[data-testid="stSidebar"]>div:first-child{padding:1.7rem 1.15rem;}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] span,
+[data-testid="stSidebar"] label{color:#dce5f4!important;}
+[data-testid="stSidebar"] h1,[data-testid="stSidebar"] h2,[data-testid="stSidebar"] h3{color:#fff!important;}
+[data-testid="stSidebar"] hr{border-color:#344560!important;}
+[data-testid="stSidebar"] [role="radiogroup"] label{background:#1b2c48;border:1px solid #314563;border-radius:10px;padding:10px 12px;margin:5px 0;}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked){background:#314b78;border-color:#7898e8;}
+.dashboard-hero{position:relative;overflow:hidden;padding:34px 38px 30px;border-radius:22px;background:linear-gradient(118deg,#101d34 0%,#203b67 58%,#59468b 100%);color:white;margin:0 0 25px;box-shadow:0 16px 38px rgba(22,39,69,.16);}
+.dashboard-hero:after{content:'';position:absolute;width:300px;height:300px;border:1px solid rgba(255,255,255,.12);border-radius:50%;right:-75px;top:-145px;box-shadow:0 0 0 35px rgba(255,255,255,.035),0 0 0 75px rgba(255,255,255,.025);}
+.hero-eyebrow{font-size:.75rem;letter-spacing:2px;text-transform:uppercase;font-weight:700;color:#b9c9ed;margin-bottom:13px;}
+.dashboard-hero h1{font-size:2.25rem!important;line-height:1.15;color:#fff!important;font-weight:800!important;margin:0 0 10px!important;letter-spacing:-1px;}
+.dashboard-hero p{color:#e0e8f7!important;font-size:1rem;margin:0!important;max-width:700px;line-height:1.65;}
+.hero-tags{display:flex;gap:9px;flex-wrap:wrap;margin-top:22px;}
+.hero-tag{font-size:.76rem;font-weight:600;color:#f0f4ff;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.09);border-radius:30px;padding:7px 12px;}
+.section-intro{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin:28px 0 15px;}
+.section-intro h2{font-size:1.45rem!important;color:var(--ink)!important;margin:0!important;font-weight:800!important;}
+.section-intro p{color:var(--muted);margin:5px 0 0;font-size:.92rem;}
+.panel-heading{font-size:1.05rem;font-weight:800;color:#1c2c47;margin:24px 0 8px;}
+[data-testid="stFileUploader"]{background:#fff;border:1px solid #e1e7f1;border-radius:16px;padding:16px;box-shadow:0 7px 20px rgba(24,42,72,.045);}
+[data-testid="stFileUploader"] section{background:#f7f9fd;border:1.5px dashed #b9c7df;border-radius:12px;}
+[data-testid="stMetric"]{background:#fff;border:1px solid var(--line);border-radius:15px;padding:17px 19px;box-shadow:0 5px 16px rgba(24,42,72,.04);}
+[data-testid="stMetricLabel"]{color:var(--muted)!important;font-weight:600;}
+[data-testid="stMetricValue"]{color:#334f9c!important;font-weight:800!important;}
+.stButton>button,.stDownloadButton>button{border-radius:10px!important;min-height:42px;background:#425fc0!important;border:1px solid #425fc0!important;color:white!important;font-weight:700!important;padding:.55rem 1rem!important;}
+.stButton>button:hover,.stDownloadButton>button:hover{background:#304b9f!important;border-color:#304b9f!important;}
+.stButton>button p,.stDownloadButton>button p{color:white!important;}
+[data-testid="stExpander"],[data-testid="stDataFrame"],[data-testid="stTable"]{border:1px solid var(--line);border-radius:13px;overflow:hidden;background:#fff;}
+.stTabs [data-baseweb="tab-list"]{gap:8px;border-bottom:1px solid var(--line);}
+.stTabs [data-baseweb="tab"]{background:#e9edf5;border-radius:9px 9px 0 0;padding:10px 15px;font-weight:600;}
+.stTabs [aria-selected="true"]{background:#dce5fb!important;color:#29478f!important;}
+[data-testid="stAlert"]{border-radius:12px;}
+h1,h2,h3{letter-spacing:-.35px;}p,li{line-height:1.65;}
+hr{border-color:var(--line)!important;}
+@media(max-width:900px){.block-container{padding:1rem 1rem 2rem}.dashboard-hero{padding:25px 22px}.dashboard-hero h1{font-size:1.7rem!important}.section-intro{display:block;}}
+</style>""",unsafe_allow_html=True)
 
-if css_path.exists():
+# DASHBOARD HERO
+st.markdown("""
+<div class="dashboard-hero">
+  <div class="hero-eyebrow">SOFTWARE INTELLIGENCE WORKSPACE</div>
+  <h1>AI Code Architect</h1>
+  <p>Turn source code into clear structure. Analyze Python and Java, inspect project dependencies, and explore architecture diagrams from one workspace.</p>
+  <div class="hero-tags"><span class="hero-tag">🐍 Python analysis</span><span class="hero-tag">☕ Java analysis</span><span class="hero-tag">⌘ Project architecture</span><span class="hero-tag">⇩ Exportable reports</span></div>
+</div>
+<div class="section-intro"><div><h2>Analysis workspace</h2><p>Choose a project or a single source file to get started.</p></div></div>
+""",unsafe_allow_html=True)
 
-    with open(css_path, "r", encoding="utf-8") as css_file:
-
-        st.markdown(
-
-            f"<style>{css_file.read()}</style>",
-
-            unsafe_allow_html=True
-
-        )
-
-# ==================================================
-
-# Consistent dashboard styling; overrides older styles.css rules.
-
-st.markdown("<style>\n" + r""":root{
-  --navy:#14213d;--navy-2:#20365f;--purple:#6650a4;--purple-dark:#514080;
-  --ink:#202b3c;--muted:#65738a;--canvas:#f4f6fa;--surface:#ffffff;
-  --line:#e3e8f0;--soft:#edf1f7;--accent:#2f7d78;
-}
-.stApp,[data-testid="stAppViewContainer"]>.main{background:var(--canvas);color:var(--ink)}
-.block-container{max-width:1360px;padding:2rem 2.5rem 3.5rem}
-[data-testid="stSidebar"]{background:#eef1f7;border-right:1px solid #dfe5ee}
-[data-testid="stSidebar"]>div:first-child{padding:1.6rem 1.1rem}
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,[data-testid="stSidebar"] label{color:#34435a!important}
-[data-testid="stSidebar"] h2,[data-testid="stSidebar"] h3{color:var(--navy)!important}
-.main-header{display:flex;align-items:center;gap:20px;padding:28px 32px;margin:0 0 24px;border:1px solid rgba(255,255,255,.12);border-radius:16px;color:#fff;background:linear-gradient(115deg,#14213d 0%,#24385f 62%,#4a3d70 100%);box-shadow:0 10px 28px rgba(20,33,61,.13)}
-.main-header h1{color:#fff!important;font-size:2.05rem!important;font-weight:750!important;margin:0!important;letter-spacing:-.7px}
-.main-header p{color:#e0e7f3!important;margin:8px 0 0!important;font-size:1rem;line-height:1.5}
-.header-icon{display:flex;align-items:center;justify-content:center;width:60px;height:60px;flex:0 0 60px;border-radius:14px;background:rgba(255,255,255,.13);font-size:29px}
-.welcome-section{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--purple);border-radius:14px;padding:20px 24px;margin-bottom:28px;box-shadow:0 4px 14px rgba(26,39,63,.045)}
-.welcome-section h2{color:var(--navy)!important;font-size:1.35rem!important;font-weight:700!important;margin:0 0 8px!important}
-.welcome-section p{color:var(--muted)!important;margin:0!important;line-height:1.7}
-h1,h2,h3{color:var(--navy)!important;letter-spacing:-.3px}
-h1{font-size:1.95rem!important}h2{font-size:1.5rem!important}h3{font-size:1.15rem!important;font-weight:700!important}
-p,li{line-height:1.62}
-[data-testid="stFileUploader"]{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 3px 12px rgba(26,39,63,.035)}
-[data-testid="stFileUploader"] section{background:#f8f9fc;border:1px dashed #bfc9dc;border-radius:10px}
-[data-testid="stMetric"]{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:17px 18px;box-shadow:0 3px 12px rgba(26,39,63,.035)}
-[data-testid="stMetricLabel"]{color:var(--muted)!important}[data-testid="stMetricValue"]{color:var(--purple-dark)!important;font-weight:750}
-.stButton>button,.stDownloadButton>button{background:var(--purple)!important;color:#fff!important;border:1px solid var(--purple)!important;border-radius:9px!important;min-height:43px;font-weight:650!important;padding:.55rem 1rem!important;transition:background .15s ease,transform .15s ease}
-.stButton>button *,.stDownloadButton>button *{color:#fff!important;opacity:1!important}
-.stButton>button:hover,.stDownloadButton>button:hover{background:var(--purple-dark)!important;border-color:var(--purple-dark)!important;transform:translateY(-1px)}
-[data-testid="stExpander"],[data-testid="stDataFrame"],[data-testid="stTable"]{border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.stTabs [data-baseweb="tab-list"]{gap:7px;border-bottom:1px solid var(--line)}
-.stTabs [data-baseweb="tab"]{background:#eceaf4;border-radius:8px 8px 0 0;padding:9px 15px}
-.stTabs [aria-selected="true"]{background:#ddd6ee!important;color:#3d2e69!important}
-[data-testid="stAlert"]{border-radius:11px}hr{border-color:var(--line)!important}
-@media(max-width:900px){.block-container{padding:1rem 1rem 2rem}.main-header{padding:19px;gap:14px}.main-header h1{font-size:1.55rem!important}.header-icon{width:48px;height:48px;flex-basis:48px}}
-""" + "\n</style>", unsafe_allow_html=True)
-
-# MODERN DASHBOARD HEADER
-
-# ==================================================
-
-st.html(
-
-    textwrap.dedent("""
-
-    <div class="main-header">
-
-        <div class="header-icon">🏗️</div>
-
-        <div>
-
-            <h1>AI Code Architect</h1>
-
-            <p>Semantic Code Analysis & Software Architecture Modeling</p>
-
-        </div>
-
-    </div>
-
-    """)
-
-)
-
-st.html(
-
-    textwrap.dedent("""
-
-    <div class="welcome-section">
-
-        <h2>Welcome to Code Analysis Studio 👋</h2>
-
-        <p>
-
-            Transform your source code into meaningful insights.
-
-            Analyze Python and Java programs, explore relationships,
-
-            and visualize software architecture.
-
-        </p>
-
-    </div>
-
-    """)
-
-)
-
-# ==================================================
-
-# SIDEBAR
-
-# ==================================================
-
+# SIDEBAR NAVIGATION
 with st.sidebar:
-
-    st.markdown("## 🏗️ AI Code Architect")
-
-    st.caption("Software Architecture Analysis")
-
+    st.markdown("# ◈ Code Architect")
+    st.caption("SEMANTIC ANALYSIS PLATFORM")
     st.divider()
-
-    st.markdown("### Navigation")
-
-    page = st.radio(
-
-        "Choose a section",
-
-        ["Code Analyzer", "About Project"],
-
-        label_visibility="collapsed"
-
-    )
-
+    st.markdown("### WORKSPACE")
+    page = st.radio("Choose a section",["Code Analyzer","About Project"],label_visibility="collapsed")
     st.divider()
-
-    st.markdown("### Supported Languages")
-
-    st.markdown("🐍 Python")
-
-    st.markdown("☕ Java")
-
+    st.markdown("### LANGUAGES")
+    st.markdown("🐍  **Python**")
+    st.markdown("☕  **Java**")
     st.divider()
-
-    st.caption("AI-Driven Semantic Code Analysis")
+    st.caption("Analyze · Understand · Visualize")
 
 # ==================================================
 
@@ -894,15 +820,8 @@ if page == "About Project":
 
 else:
 
-    st.header("Code Analysis Workspace")
-
-    st.write(
-
-        "Upload a complete project ZIP to inspect dependencies across files, "
-
-        "or upload one Python/Java file for detailed analysis."
-
-    )
+    st.markdown("<div class='panel-heading'>01 / FULL PROJECT ANALYSIS</div>", unsafe_allow_html=True)
+    st.caption("Upload a ZIP to map dependencies and class structure across multiple files.")
 
     # --------------------------------------------------
 
@@ -1266,6 +1185,8 @@ else:
 
     st.divider()
 
+    st.markdown("<div class='panel-heading'>02 / SINGLE FILE ANALYSIS</div>", unsafe_allow_html=True)
+    st.caption("Inspect one Python or Java file, generate its architecture diagram, and export a report.")
     st.subheader("🔬 Analyze a Single Source File")
 
     uploaded_file = st.file_uploader(
@@ -1733,4 +1654,3 @@ st.html(
     """)
 
 )
-
