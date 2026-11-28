@@ -29,149 +29,73 @@ from analyzer.diagram_generator import generate_diagram
 from analyzer.project_analyzer import analyze_project
 
 def create_project_architecture_diagram(project_files, dependencies):
-
-    """
-
-    Draw a file-level architecture/dependency diagram for a ZIP project.
-
-    This is a project dependency diagram, not a class-level UML diagram.
-
-    """
-
+    """Draw a readable, centered file-level dependency diagram."""
     graph = nx.DiGraph()
-
     for filename in project_files:
-
         graph.add_node(str(filename))
-
     for dependency in dependencies:
-
         if not isinstance(dependency, dict):
-
             continue
-
         source_file = dependency.get("source")
-
         target_file = dependency.get("target")
-
         relationship = dependency.get("relationship", "depends on")
-
         if source_file and target_file:
+            graph.add_edge(str(source_file), str(target_file), label=str(relationship))
 
-            graph.add_edge(
-
-                str(source_file),
-
-                str(target_file),
-
-                label=str(relationship)
-
-            )
-
-    figure_width = max(9, min(16, 2.2 * max(1, len(graph.nodes))))
-
-    figure_height = max(5, min(12, 1.3 * max(1, len(graph.nodes))))
-
-    fig, ax = plt.subplots(figsize=(figure_width, figure_height))
-
+    count = max(1, len(graph.nodes))
+    figure_width = max(12, min(19, 3.0 * count))
+    figure_height = max(7, min(14, 1.8 * count))
+    fig, ax = plt.subplots(figsize=(figure_width, figure_height), facecolor="#ffffff")
     try:
-
-        if len(graph.nodes) == 0:
-
+        if not graph.nodes:
             ax.text(0.5, 0.5, "No source files to display", ha="center", va="center")
-
             ax.axis("off")
-
         else:
-
-            if len(graph.nodes) <= 12:
-
-                positions = nx.spring_layout(graph, seed=42, k=1.4)
-
+            if count == 1:
+                positions = {next(iter(graph.nodes)): (0.5, 0.5)}
             else:
+                positions = nx.spring_layout(graph, seed=42, k=2.2 / (count ** 0.5), iterations=250)
 
-                positions = nx.kamada_kawai_layout(graph)
+            # Break long paths at directory separators and underscores so labels
+            # remain inside their nodes instead of running into the image edge.
+            labels = {}
+            for node in graph.nodes:
+                readable = str(node).replace("/", "/\n").replace("_", "_\n")
+                labels[node] = textwrap.fill(readable, width=22, break_long_words=True)
 
+            nx.draw_networkx_edges(
+                graph, positions, ax=ax, arrows=True, arrowstyle="-|>", arrowsize=22,
+                edge_color="#71819a", width=1.8, connectionstyle="arc3,rad=0.10",
+                min_source_margin=24, min_target_margin=24
+            )
             nx.draw_networkx_nodes(
-
-                graph, positions, ax=ax,
-
-                node_size=2600, node_color="#DCEBFF",
-
-                edgecolors="#2457A7", linewidths=1.5
-
+                graph, positions, ax=ax, node_size=5600, node_color="#e8efff",
+                edgecolors="#4264b5", linewidths=2.0
             )
-
             nx.draw_networkx_labels(
-
-                graph, positions, ax=ax,
-
-                font_size=8, font_weight="bold"
-
+                graph, positions, labels=labels, ax=ax, font_size=8.5,
+                font_weight="bold", font_color="#20314f"
             )
-
             if graph.number_of_edges():
-
-                nx.draw_networkx_edges(
-
-                    graph, positions, ax=ax,
-
-                    arrows=True, arrowstyle="-|>", arrowsize=18,
-
-                    edge_color="#52657A", width=1.6,
-
-                    connectionstyle="arc3,rad=0.08",
-
-                    min_source_margin=18, min_target_margin=18
-
-                )
-
-                edge_labels = nx.get_edge_attributes(graph, "label")
-
                 nx.draw_networkx_edge_labels(
-
-                    graph, positions, edge_labels=edge_labels,
-
-                    ax=ax, font_size=7, rotate=False,
-
-                    label_pos=0.5
-
+                    graph, positions, edge_labels=nx.get_edge_attributes(graph, "label"),
+                    ax=ax, font_size=7.5, font_color="#43536b", rotate=False,
+                    label_pos=0.5, bbox=dict(alpha=0.88, color="white", pad=2, linewidth=0)
                 )
-
             else:
-
-                ax.text(
-
-                    0.5, 0.02,
-
-                    "No cross-file dependency edges were detected.",
-
-                    transform=ax.transAxes, ha="center", fontsize=9
-
-                )
-
-            ax.set_title(
-
-                "Project File Dependency Architecture",
-
-                fontsize=14, fontweight="bold", pad=18
-
-            )
-
+                ax.text(0.5, 0.025, "No cross-file dependency edges were detected.",
+                        transform=ax.transAxes, ha="center", fontsize=10, color="#64748b")
+            ax.set_title("Project File Dependency Architecture", fontsize=16,
+                         fontweight="bold", color="#1d2d4a", pad=22)
+            ax.margins(x=0.22, y=0.22)
             ax.axis("off")
-
-        fig.tight_layout()
-
+        fig.tight_layout(pad=2.5)
         image_buffer = BytesIO()
-
-        fig.savefig(image_buffer, format="png", dpi=180, bbox_inches="tight")
-
+        fig.savefig(image_buffer, format="png", dpi=200, bbox_inches="tight", pad_inches=0.35,
+                    facecolor=fig.get_facecolor())
         image_buffer.seek(0)
-
         return image_buffer.getvalue()
-
     finally:
-
         plt.close(fig)
 
 def extract_project_classes(source_files):
@@ -715,6 +639,10 @@ html,body,[class*="css"]{font-family:'DM Sans',sans-serif;}
 .panel-heading{font-size:1.05rem;font-weight:800;color:#1c2c47;margin:24px 0 8px;}
 [data-testid="stFileUploader"]{background:#fff;border:1px solid #e1e7f1;border-radius:16px;padding:16px;box-shadow:0 7px 20px rgba(24,42,72,.045);}
 [data-testid="stFileUploader"] section{background:#f7f9fd;border:1.5px dashed #b9c7df;border-radius:12px;}
+[data-testid="stFileUploader"] button{background:#294b87!important;color:#ffffff!important;border:1px solid #294b87!important;border-radius:9px!important;font-weight:700!important;}
+[data-testid="stFileUploader"] button *{color:#ffffff!important;opacity:1!important;}
+[data-testid="stFileUploader"] button:hover{background:#1d3768!important;border-color:#1d3768!important;}
+[data-testid="stFileUploader"] [data-testid="stMarkdownContainer"] p{color:#33435d!important;}
 [data-testid="stMetric"]{background:#fff;border:1px solid var(--line);border-radius:15px;padding:17px 19px;box-shadow:0 5px 16px rgba(24,42,72,.04);}
 [data-testid="stMetricLabel"]{color:var(--muted)!important;font-weight:600;}
 [data-testid="stMetricValue"]{color:#334f9c!important;font-weight:800!important;}
@@ -1654,3 +1582,4 @@ st.html(
     """)
 
 )
+
