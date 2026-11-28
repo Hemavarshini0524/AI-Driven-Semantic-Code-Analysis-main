@@ -29,7 +29,7 @@ from analyzer.diagram_generator import generate_diagram
 from analyzer.project_analyzer import analyze_project
 
 def create_project_architecture_diagram(project_files, dependencies):
-    """Draw a readable, centered file-level dependency diagram."""
+    """Draw a centered file-level dependency diagram with readable file labels."""
     graph = nx.DiGraph()
     for filename in project_files:
         graph.add_node(str(filename))
@@ -42,57 +42,70 @@ def create_project_architecture_diagram(project_files, dependencies):
         if source_file and target_file:
             graph.add_edge(str(source_file), str(target_file), label=str(relationship))
 
-    count = max(1, len(graph.nodes))
-    figure_width = max(12, min(19, 3.0 * count))
-    figure_height = max(7, min(14, 1.8 * count))
-    fig, ax = plt.subplots(figsize=(figure_width, figure_height), facecolor="#ffffff")
+    count = len(graph.nodes)
+    # A larger canvas and a stable circular layout prevent outer nodes from
+    # being pushed beyond the image bounds when filenames are long.
+    fig_width = max(11, min(20, 5.0 + count * 1.25))
+    fig_height = max(7, min(15, 5.5 + count * 0.75))
+    fig, ax = plt.subplots(figsize=(fig_width, fig_height), facecolor="white")
     try:
-        if not graph.nodes:
+        if count == 0:
             ax.text(0.5, 0.5, "No source files to display", ha="center", va="center")
-            ax.axis("off")
         else:
+            nodes = list(graph.nodes)
             if count == 1:
-                positions = {next(iter(graph.nodes)): (0.5, 0.5)}
+                positions = {nodes[0]: (0.5, 0.5)}
             else:
-                positions = nx.spring_layout(graph, seed=42, k=2.2 / (count ** 0.5), iterations=250)
+                positions = nx.circular_layout(graph, scale=1.0)
 
-            # Break long paths at directory separators and underscores so labels
-            # remain inside their nodes instead of running into the image edge.
+            # Keep each node label compact and wrap long paths at natural breaks.
             labels = {}
-            for node in graph.nodes:
-                readable = str(node).replace("/", "/\n").replace("_", "_\n")
-                labels[node] = textwrap.fill(readable, width=22, break_long_words=True)
+            for node in nodes:
+                path = str(node).replace("\\", "/")
+                parts = path.split("/")
+                if len(parts) > 2:
+                    path = "/".join(parts[:-1]) + "/\n" + parts[-1]
+                labels[node] = textwrap.fill(path, width=25, break_long_words=True,
+                                             break_on_hyphens=True)
 
+            # Draw arrows first, then white-backed labels above them.
             nx.draw_networkx_edges(
-                graph, positions, ax=ax, arrows=True, arrowstyle="-|>", arrowsize=22,
-                edge_color="#71819a", width=1.8, connectionstyle="arc3,rad=0.10",
-                min_source_margin=24, min_target_margin=24
+                graph, positions, ax=ax, arrows=True, arrowstyle="-|>",
+                arrowsize=20, edge_color="#71819a", width=1.8,
+                connectionstyle="arc3,rad=0.12", min_source_margin=20,
+                min_target_margin=20
             )
-            nx.draw_networkx_nodes(
-                graph, positions, ax=ax, node_size=5600, node_color="#e8efff",
-                edgecolors="#4264b5", linewidths=2.0
-            )
-            nx.draw_networkx_labels(
-                graph, positions, labels=labels, ax=ax, font_size=8.5,
-                font_weight="bold", font_color="#20314f"
-            )
+            for node, (x, y) in positions.items():
+                ax.text(
+                    x, y, labels[node], ha="center", va="center",
+                    fontsize=8.5, fontweight="bold", color="#20314f",
+                    multialignment="center",
+                    bbox=dict(boxstyle="round,pad=0.75", facecolor="#e8efff",
+                              edgecolor="#4264b5", linewidth=1.8)
+                )
             if graph.number_of_edges():
                 nx.draw_networkx_edge_labels(
                     graph, positions, edge_labels=nx.get_edge_attributes(graph, "label"),
                     ax=ax, font_size=7.5, font_color="#43536b", rotate=False,
-                    label_pos=0.5, bbox=dict(alpha=0.88, color="white", pad=2, linewidth=0)
+                    label_pos=0.5,
+                    bbox=dict(alpha=0.92, color="white", pad=2, linewidth=0)
                 )
             else:
-                ax.text(0.5, 0.025, "No cross-file dependency edges were detected.",
-                        transform=ax.transAxes, ha="center", fontsize=10, color="#64748b")
-            ax.set_title("Project File Dependency Architecture", fontsize=16,
-                         fontweight="bold", color="#1d2d4a", pad=22)
-            ax.margins(x=0.22, y=0.22)
-            ax.axis("off")
-        fig.tight_layout(pad=2.5)
+                ax.text(0.5, 0.04, "No cross-file dependency edges were detected.",
+                        transform=ax.transAxes, ha="center", fontsize=10,
+                        color="#64748b")
+
+        ax.set_title("Project File Dependency Architecture", fontsize=16,
+                     fontweight="bold", color="#1d2d4a", pad=22)
+        # Fixed padded bounds keep every node and its label inside the canvas.
+        ax.set_xlim(-1.55, 1.55)
+        ax.set_ylim(-1.45, 1.45)
+        ax.set_aspect("equal", adjustable="box")
+        ax.axis("off")
+        fig.tight_layout(pad=2.0)
         image_buffer = BytesIO()
-        fig.savefig(image_buffer, format="png", dpi=200, bbox_inches="tight", pad_inches=0.35,
-                    facecolor=fig.get_facecolor())
+        fig.savefig(image_buffer, format="png", dpi=200, bbox_inches="tight",
+                    pad_inches=0.45, facecolor=fig.get_facecolor())
         image_buffer.seek(0)
         return image_buffer.getvalue()
     finally:
