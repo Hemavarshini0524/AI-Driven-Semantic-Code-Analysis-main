@@ -206,21 +206,22 @@ def create_graph_image(graph, title="Software Architecture"):
             # one cramped label. Slightly curve parallel connectors apart.
             offset_index = index - (len(ordered_labels) - 1) / 2
             if horizontal:
-                start = (start_point[0], start_point[1] + offset_index * 0.13)
-                end = (end_point[0], end_point[1] + offset_index * 0.13)
-                label_y = base_label_y + offset_index * 0.42
+                start = (start_point[0], start_point[1] + offset_index * 0.22)
+                end = (end_point[0], end_point[1] + offset_index * 0.22)
+                # Keep each label visibly above its own connector.
+                label_y = base_label_y + offset_index * 0.62
                 label_x_for_text = label_x
             else:
-                start = (start_point[0] + offset_index * 0.13, start_point[1])
-                end = (end_point[0] + offset_index * 0.13, end_point[1])
-                label_x_for_text = base_label_x + offset_index * 0.75
+                start = (start_point[0] + offset_index * 0.22, start_point[1])
+                end = (end_point[0] + offset_index * 0.22, end_point[1])
+                label_x_for_text = base_label_x + offset_index * 0.95
 
             arrow_style = "-|>" if label in {"inherits", "implements"} else "->"
             arrow = FancyArrowPatch(
                 start, end, arrowstyle=arrow_style, mutation_scale=13,
                 linewidth=1.45, color="#526579",
                 connectionstyle="arc3,rad=0.0",
-                shrinkA=2, shrinkB=3, zorder=1
+                shrinkA=7, shrinkB=8, zorder=1
             )
             ax.add_patch(arrow)
             ax.text(
